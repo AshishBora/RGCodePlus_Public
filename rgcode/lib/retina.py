@@ -8,19 +8,18 @@ try:
 except ImportError:
     _draw_disk = None
     from skimage.draw import circle as _draw_circle
-from skimage.morphology import binary_dilation, disk, remove_small_objects
+from skimage.morphology import disk, remove_small_objects
 from skimage.segmentation import find_boundaries
 from skimage.io import imsave, imread
 # from matplotlib import rcParams
 # from keras_unet.utils import get_patches, plot_patches
-from skimage.util import view_as_windows, view_as_blocks, montage, crop, img_as_float, img_as_float32, img_as_ubyte
+from skimage.util import view_as_windows, view_as_blocks, img_as_float, img_as_float32, img_as_ubyte
 import cv2
 from scipy.ndimage import gaussian_filter
 import matplotlib
 matplotlib.use('Agg')  # Use non-GUI backend before importing pyplot
 import matplotlib.pyplot as plt
 plt.ioff()
-import seaborn as sns
 import matplotlib.cm as cm
 import numpy as np
 import pandas as pd
@@ -75,7 +74,8 @@ class Retina(object):
             imax = float(image.max())
             if imax > imin:
                 image -= np.float32(imin)
-                image *= np.float32(1.0 / (imax - imin))
+                image /= np.float32(imax - imin)
+                np.clip(image, 0.0, 1.0, out=image)
             else:
                 image = rescale_intensity(image)
             self.original_image = image
@@ -294,7 +294,7 @@ class Retina(object):
         # Pass 2 (row-chunked): classify foreground pixels once, accumulate
         # region areas via bincount, and record compact per-pixel region IDs.
         region_dtype = np.uint8 if n_regions < 255 else np.int32
-        bg_val = 255 if region_dtype == np.uint8 else -1
+        bg_val = 255 if region_dtype == np.uint8 else n_regions
         region_idx_map = np.full((height, width), bg_val, dtype=region_dtype)
         region_pixel_counts = np.zeros(n_regions, dtype=np.int64)
 
