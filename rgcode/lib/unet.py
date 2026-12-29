@@ -1,7 +1,7 @@
 import numpy as np
 
 from skimage.transform import rescale, resize
-from skimage.util import montage, crop, view_as_windows
+from skimage.util import view_as_windows
 
 from tensorflow.keras.models import Model, load_model
 from tensorflow.keras.layers import Input, BatchNormalization, Activation, Dense, Dropout
