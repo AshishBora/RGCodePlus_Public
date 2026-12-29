@@ -15,36 +15,13 @@ from tensorflow.keras.losses import binary_crossentropy
 import matplotlib.pyplot as plt
 
 import cv2
+from rgcode.lib.unet_engine import UnetInferenceEngine, load_unet_model
 
 class Unet(object):
 
     def __init__(self, model_path):
-
-        # defining helper function - consider moving
-        def dice_coef(y_true, y_pred, smooth=1):
-            intersection = K.sum(y_true * y_pred, axis=[1, 2, 3])
-            union = K.sum(y_true, axis=[1, 2, 3]) + K.sum(y_pred, axis=[1, 2, 3])
-            return K.mean((2. * intersection + smooth) / (union + smooth), axis=0)
-
-        def dice_p_bce(in_gt, in_pred):
-            return 1e-3 * binary_crossentropy(in_gt, in_pred) - dice_coef(in_gt, in_pred)
-
-        def true_positive_rate(y_true, y_pred):
-            return K.sum(K.flatten(y_true) * K.flatten(K.round(y_pred))) / K.sum(y_true)
-
-        def euc_dist_keras(y_true, y_pred):
-            return K.sqrt(K.sum(K.square(y_true - y_pred), axis=-1, keepdims=True))
-        
-        # loading the model # ADD LOADING IN THRESHOLD AND STUFF
-        self.model = load_model(model_path,
-                                custom_objects={
-                                    "dice_coef": dice_coef,
-                                    "true_positive_rate": true_positive_rate,
-                                    "euc_dist_keras": euc_dist_keras,
-                                    "dice_p_bce": dice_p_bce
-                                })
-        
-        # self.summary = self.model.summary()
+        self.model = load_unet_model(model_path)
+        self._engine = UnetInferenceEngine(self.model)
     
 
     @staticmethod
@@ -69,12 +46,8 @@ class Unet(object):
 
     def predict(self, retina, mode="count", threshold=0.99, batch_size=32):          # CHAGE IT TO ACCEPT PLAIN IMAGES ALSO
 
-        # run model prediction
-        blocks = np.expand_dims(retina.blocks, axis=-1)
-        preds = self.model.predict(blocks, batch_size=batch_size, verbose=1)
-
-        # REMOVE ME LATER
-        preds_squeezed = preds.squeeze()
+        # run model prediction via accelerated engine (exact y_zero tile-skipping + batched GPU/XLA)
+        preds_squeezed = self._engine.predict_tiles(retina.blocks, batch_size=batch_size)
         retina.preds = preds_squeezed
 
         # removes half of the overlap area on each side and stitches patches directly
