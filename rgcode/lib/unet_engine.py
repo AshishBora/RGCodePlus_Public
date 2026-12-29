@@ -139,7 +139,7 @@ class UnetInferenceEngine:
             self.active_model = model
             self.precision = "fp32"
 
-        self._compiled_fns: Dict[Tuple[int, int, int], object] = {}
+        self._compiled_fns: Dict[Tuple[Optional[int], int, int], object] = {}
         self._y_zero_cache: Dict[Tuple[int, int], np.ndarray] = {}
         self._last_stats: Dict[str, int] = {}
 
@@ -237,12 +237,14 @@ class UnetInferenceEngine:
             preds[~non_empty_mask] = y_zero
 
         eff_bs = self._resolve_batch_size(batch_size, tile_h, tile_w)
-        # Avoid allocating a huge padded batch when total active tiles < eff_bs on CPU
-        if not self.has_gpu:
+        # Avoid shrinking eff_bs when XLA is enabled so the compiled signature
+        # cache stays bounded across varying active tile counts on CPU.
+        if not self.has_gpu and not self.use_xla:
             eff_bs = min(eff_bs, num_active)
 
         step_fn = self._get_step_fn(eff_bs, tile_h, tile_w)
-        batch_buf = np.zeros((eff_bs, tile_h, tile_w, 1), dtype=np.float32)
+        buf_n = eff_bs if (self.has_gpu and self.use_xla) else min(eff_bs, num_active)
+        batch_buf = np.zeros((buf_n, tile_h, tile_w, 1), dtype=np.float32)
 
         all_active = num_skipped == 0
         active_idx = None if all_active else np.flatnonzero(non_empty_mask)

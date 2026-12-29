@@ -1,19 +1,4 @@
 import numpy as np
-
-from skimage.transform import rescale, resize
-from skimage.util import view_as_windows
-
-from tensorflow.keras.models import Model, load_model
-from tensorflow.keras.layers import Input, BatchNormalization, Activation, Dense, Dropout
-from tensorflow.keras.layers import Conv2D, Conv2DTranspose
-from tensorflow.keras.layers import MaxPooling2D, GlobalMaxPool2D
-from tensorflow.keras.layers import concatenate, add
-
-import tensorflow.keras.backend as K
-from tensorflow.keras.losses import binary_crossentropy
-
-import matplotlib.pyplot as plt
-
 import cv2
 from rgcode.lib.unet_engine import UnetInferenceEngine, load_unet_model
 
